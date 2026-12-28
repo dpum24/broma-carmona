@@ -1,7 +1,8 @@
 """
 Broma de "hackeo falso" para terminal/consola.
-- Ventana de consola NORMAL: se puede minimizar, mover y cerrar con la X,
-  Alt+F4 o el Administrador de tareas en cualquier momento.
+- Mientras dura la animación se ignoran Ctrl+C y Ctrl+Pausa, y se desactivan
+  la X y Alt+F4 (solo en la consola clásica, no en Windows Terminal).
+- El Administrador de tareas permite cerrarlo en cualquier momento.
 - No modifica archivos, no accede a datos reales, no se conecta a nada,
   no requiere permisos de administrador, no se instala ni persiste.
 - Al final muestra el mensaje de "es broma".
@@ -16,6 +17,9 @@ El .exe resultante aparecerá en la carpeta "dist".
 import sys
 import time
 import random
+import signal
+import ctypes
+from ctypes import wintypes
 
 # Colorama hace que los códigos de color funcionen también en cmd.exe de Windows.
 try:
@@ -50,8 +54,36 @@ def barra_progreso(etiqueta, duracion=2.5, ancho=30):
     print()
 
 
+def bloquear_cierre(bloquear):
+    """Activa o desactiva el bloqueo de Ctrl+C, Ctrl+Pausa, la X y Alt+F4."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN if bloquear else signal.default_int_handler)
+
+    if sys.platform != "win32":
+        return
+
+    signal.signal(signal.SIGBREAK, signal.SIG_IGN if bloquear else signal.SIG_DFL)
+
+    kernel32 = ctypes.WinDLL("kernel32")
+    user32 = ctypes.WinDLL("user32")
+    # Sin declarar los tipos, ctypes puede recortar los identificadores en 64 bits.
+    kernel32.GetConsoleWindow.restype = wintypes.HWND
+    user32.GetSystemMenu.argtypes = [wintypes.HWND, wintypes.BOOL]
+    user32.GetSystemMenu.restype = wintypes.HMENU
+    user32.DeleteMenu.argtypes = [wintypes.HMENU, wintypes.UINT, wintypes.UINT]
+    user32.DrawMenuBar.argtypes = [wintypes.HWND]
+
+    ventana = kernel32.GetConsoleWindow()
+    # Con True, Windows restaura el menú original de la ventana.
+    menu = user32.GetSystemMenu(ventana, not bloquear)
+    if bloquear:
+        SC_CLOSE = 0xF060  # opción "Cerrar" del menú de la ventana
+        user32.DeleteMenu(menu, SC_CLOSE, 0)
+    user32.DrawMenuBar(ventana)
+
+
 def main():
     try:
+        bloquear_cierre(True)
         escribir("Iniciando comprobación del sistema...", 0.015, Fore.CYAN)
         time.sleep(0.5)
 
@@ -80,6 +112,7 @@ def main():
         print()
         time.sleep(1)
 
+        bloquear_cierre(False)
         print(Fore.GREEN + "=" * 50 + Style.RESET_ALL)
         escribir("Tranquilo, es broma 😄", 0.04, Fore.GREEN)
         escribir("No se ha tocado ni robado nada de tu equipo.", 0.02, Fore.GREEN)
@@ -91,6 +124,9 @@ def main():
     except KeyboardInterrupt:
         print()
         print(Fore.GREEN + "Cerrado." + Style.RESET_ALL)
+    finally:
+        # Si algo falla a mitad, la ventana no se queda bloqueada.
+        bloquear_cierre(False)
 
 
 if __name__ == "__main__":
