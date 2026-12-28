@@ -1,0 +1,8 @@
+﻿NeonVault
+=========
+Para jugar, ejecuta NeonVault.exe
+
+Controles: WASD para moverte, Espacio para saltar, E para interactuar.
+
+NOTA: Esto es una broma inofensiva. El programa solo muestra una pantalla
+de texto y SIEMPRE se puede cerrar con ESC, Alt+F4 o el Administrador de tareas.

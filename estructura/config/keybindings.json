@@ -1,0 +1,9 @@
+﻿{
+  "player_name": "Player1",
+  "key_forward": "W",
+  "key_back": "S",
+  "key_left": "A",
+  "key_right": "D",
+  "key_jump": "Space",
+  "key_interact": "E"
+}
